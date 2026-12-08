@@ -10,6 +10,9 @@
 #define PCB_DEF_H
 
 // -----------------------------------------------------------
+#define TAG               "[UART]"
+#define ERR_TAG           "[ERR]"
+
 /* UART0 */
 #define UART_PORT               UART_NUM_0
 #define UART_TX_GPIO            GPIO_NUM_58
