@@ -29,8 +29,6 @@
 #include "pcb_def.h"
 #include "ws2812.h"
 // -----------------------------------------------------------
-#define BOOT_LINE         "ESP32-S31 Develop F/W\r\n"
-#define TX_LINE           "ESP32-S31 test\r\n"
 #define UART_BUF_SIZE     256
 #define MAIN_INTERVAL_MS  500
 
@@ -77,12 +75,10 @@ void app_main(void)
     ESP_ERROR_CHECK(_uart_init());
     ws2812_init();
 
-    uart_write_bytes(UART_PORT, BOOT_LINE, strlen(BOOT_LINE));
+    printf("ESP32-S31 Develop F/W\r\n");
 
     while (1)
     {
-        // uart_write_bytes(UART_PORT, TX_LINE, strlen(TX_LINE));
-
         ws2812_main();
 
         vTaskDelay(pdMS_TO_TICKS(100));

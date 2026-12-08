@@ -56,7 +56,7 @@ static void _ws2812_cfg_init(void)
 
 static esp_err_t _ws2812_rmt_init(void)
 {
-    ESP_LOGI(TAG, "初始化 WS2812: GPIO%d, %d 颗灯珠", WS2812_GPIO, WS2812_LED_NUM);
+    ESP_LOGI(TAG, "WS2812 Init: GPIO=%d, Num=%d", WS2812_GPIO, WS2812_LED_NUM);
 
     rmt_tx_channel_config_t chan_cfg = {
         .clk_src = RMT_CLK_SRC_DEFAULT,
@@ -151,6 +151,8 @@ void ws2812_init(void)
 void ws2812_main(void)
 {
     ws2812_set_color(g_rgb_color_tbl[s_color_idx].val);
+
+    printf("[DEBUG] WS2812: Color = %s\r\n", g_rgb_color_tbl[s_color_idx].p_str);
 
     s_color_idx = (s_color_idx + 1) % COLOR_CNT;
 }
