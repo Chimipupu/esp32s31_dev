@@ -31,8 +31,14 @@
 // -----------------------------------------------------------
 #define UART_BUF_SIZE     256
 #define MAIN_INTERVAL_MS  500
-
 static esp_err_t _uart_init(void);
+
+static const char *s_p_tag = "HP_CPU";
+static TaskHandle_t s_core0_task_hdl = NULL;
+static TaskHandle_t s_core1_task_hdl = NULL;
+static void _core1_task(void *p_arg);
+static void _core0_task(void *p_arg);
+static void _freertos_init(void);
 // -----------------------------------------------------------
 // [Static関数]
 
@@ -67,21 +73,92 @@ static esp_err_t _uart_init(void)
     return ESP_OK;
 }
 
+/**
+ * @brief CPU Core0 FreeRTOS Task
+ * @param p_arg (Not Use)
+ */
+static void _core0_task(void *p_arg)
+{
+    uint32_t cnt = 0;
+    BaseType_t core_id = 0;
+
+    (void)p_arg;
+
+    while (1)
+    {
+        core_id = xPortGetCoreID();
+        ESP_LOGI(s_p_tag, "Core %d task: cnt=%" PRIu32, (int)core_id, cnt);
+        cnt++;
+        vTaskDelay(pdMS_TO_TICKS(500));
+    }
+}
+
+/**
+ * @brief CPU Core1 FreeRTOS Task
+ * @param p_arg (Not Use)
+ */
+static void _core1_task(void *p_arg)
+{
+    uint32_t cnt = 0;
+    BaseType_t core_id = 0;
+
+    (void)p_arg;
+
+    while (1)
+    {
+        core_id = xPortGetCoreID();
+        ESP_LOGI(s_p_tag, "Core %d task: cnt=%" PRIu32, (int)core_id, cnt);
+        cnt++;
+
+        ws2812_main();
+
+        vTaskDelay(pdMS_TO_TICKS(1000));
+    }
+}
+
+static void _freertos_init(void)
+{
+    BaseType_t ret0 = pdFAIL;
+    BaseType_t ret1 = pdFAIL;
+
+    // CPU Core0 FreeRTOS Task
+    ret0 = xTaskCreatePinnedToCore(
+        _core0_task,        /* タスク関数 */
+        "core0_task",       /* タスク名 */
+        4096,               /* スタックサイズ（バイト単位） */
+        NULL,               /* タスク引数 */
+        5,                  /* 優先度（数値が大きいほど高優先度） */
+        &s_core0_task_hdl,  /* タスクハンドル */
+        0                   /* 実行コアID: 0 */
+    );
+
+    // CPU Core1 FreeRTOS Task
+    ret1 = xTaskCreatePinnedToCore(
+        _core1_task,
+        "core1_task",
+        4096,
+        NULL,
+        5,
+        &s_core1_task_hdl,
+        1                   /* 実行コアID: 1 */
+    );
+
+    if ((ret0 != pdPASS) || (ret1 != pdPASS)) {
+        ESP_LOGE(s_p_tag, "Task create failed: ret0=%d, ret1=%d", (int)ret0, (int)ret1);
+    }
+}
 // -----------------------------------------------------------
 // [メイン関数]
 
 void app_main(void)
 {
-    ESP_ERROR_CHECK(_uart_init());
-    ws2812_init();
-
+    ESP_ERROR_CHECK(_uart_init()); // UART Init
     printf("ESP32-S31 Develop F/W\r\n");
 
-    while (1)
-    {
-        ws2812_main();
+    ws2812_init();                 // WS2812 Init
 
-        vTaskDelay(pdMS_TO_TICKS(100));
-    }
+    _freertos_init();              // FreeRTOS Start
+
+    vTaskSuspend(NULL);
 }
 // -----------------------------------------------------------

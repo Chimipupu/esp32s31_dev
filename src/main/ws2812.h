@@ -17,9 +17,9 @@ typedef struct {
     const char *p_str;
 } rgb_led_color_t;
 
+// RGB LED色構造体テーブル
 extern const rgb_led_color_t g_rgb_color_tbl[];
 
-esp_err_t ws2812_rmt_init(void);
 void ws2812_init(void);
 void ws2812_set_color(uint32_t color_val);
 void ws2812_main(void);
