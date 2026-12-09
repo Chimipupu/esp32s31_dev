@@ -34,7 +34,7 @@
 #include "ws2812.h"
 // -----------------------------------------------------------
 // [LP関連]
-#define DEEP_SLEEP_AND_LP_CORE_CPU_START_CNT    (10)
+#define DEEP_SLEEP_AND_LP_CORE_CPU_START_CNT    (8)
 #define LP_CORE_CPU_INTERVAL_US                 (1000000U)
 extern const uint8_t g_ulp_main_bin_start[] asm("_binary_ulp_main_bin_start");
 extern const uint8_t g_ulp_main_bin_end[]   asm("_binary_ulp_main_bin_end");
@@ -150,9 +150,11 @@ static void _core1_task(void *p_arg)
                     "ESP32-S31 HP Core CPU DeepSleep! I Will Wake Up by LP Core CPU! Good Bye!\r\n"
                     LOG_ANSI_COLOR(LOG_ANSI_COLOR_RESET));
 
-            ESP_ERROR_CHECK(esp_sleep_enable_ulp_wakeup());
+            // RGB LED(WS2812): 消灯
+            ws2812_set_color(WS2812_COLOR_OFF);
 
-            // DeepSleep
+            // DeepSleep開始(起床要因: LP Core CPU)
+            ESP_ERROR_CHECK(esp_sleep_enable_ulp_wakeup());
             esp_deep_sleep_start();
         } else {
             s_cnt++;
@@ -214,6 +216,7 @@ void app_main(void)
     }
 
     ws2812_init();                 // WS2812 Init
+    ws2812_set_color(WS2812_COLOR_OFF);
 
     _freertos_init();              // FreeRTOS Start
 

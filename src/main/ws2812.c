@@ -21,13 +21,15 @@
 // -----------------------------------------------------------
 // RGB LED色構造体テーブル
 const rgb_led_color_t g_rgb_color_tbl[] = {
-    {0, "RED"},
-    {30, "ORANGE"},
-    {55, "YELLOW"},
-    {120, "GREEN"},
-    {180, "CYAN"},
-    {240, "BLUE"},
-    {285, "VIOLET"}
+    { 0,                  "RED"   },
+    { 30,                 "ORANGE"},
+    { 55,                 "YELLOW"},
+    { 120,                "GREEN" },
+    { 180,                "CYAN"  },
+    { 240,                "BLUE"  },
+    { 285,                "VIOLET"},
+    { WS2812_COLOR_WHITE, "WHITE" },
+    { WS2812_COLOR_OFF,   "OFF"   }
 };
 #define COLOR_CNT (sizeof(g_rgb_color_tbl) / sizeof(g_rgb_color_tbl[0]))
 
@@ -124,14 +126,24 @@ static void _ws2812_hsv2rgb(uint32_t h, uint8_t s, uint8_t v, uint8_t *r, uint8_
 
 // -----------------------------------------------------------
 // [API]
-
 void ws2812_set_color(uint32_t color_val)
 {
     uint8_t i, r, g, b;
 
-    _ws2812_hsv2rgb(color_val % 360, 255, WS2812_BRIGHTNESS, &r, &g, &b);
+    if (color_val == WS2812_COLOR_OFF) {
+        // 消灯（RGBすべて0）
+        r = 0;
+        g = 0;
+        b = 0;
+    } else if (color_val == WS2812_COLOR_WHITE) {
+        // 白色（彩度 s = 0 でHSV変換）
+        _ws2812_hsv2rgb(0, 0, WS2812_BRIGHTNESS, &r, &g, &b);
+    } else {
+        // 通常の色相指定（彩度 s = 255 でHSV変換）
+        _ws2812_hsv2rgb(color_val % 360, 255, WS2812_BRIGHTNESS, &r, &g, &b);
+    }
 
-    for(i = 0; i < WS2812_LED_NUM; i++)
+    for (i = 0; i < WS2812_LED_NUM; i++)
     {
         s_rgb_led_buf[i * 3 + 0] = g;
         s_rgb_led_buf[i * 3 + 1] = r;
@@ -140,6 +152,7 @@ void ws2812_set_color(uint32_t color_val)
 
     _ws2812_cfg_init();
 }
+
 void ws2812_init(void)
 {
     ESP_ERROR_CHECK(_ws2812_rmt_init());

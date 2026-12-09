@@ -11,6 +11,10 @@
 #define WS2812_H
 
 // -----------------------------------------------------------
+// 特殊色定義（色相 0〜359 の範囲外の値を割り当て）
+#define WS2812_COLOR_OFF    (0xFFFFFFFFUL)
+#define WS2812_COLOR_WHITE  (0xFFFFFFFEUL)
+
 // RGB LED色構造体
 typedef struct {
     uint32_t val;
