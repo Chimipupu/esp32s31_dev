@@ -53,7 +53,6 @@ static void _ws2812_cfg_init(void)
     esp_rom_delay_us(WS2812_RESET_US);
 }
 
-
 static esp_err_t _ws2812_rmt_init(void)
 {
     ESP_LOGI(TAG, "WS2812 Init: GPIO=%d, Num=%d", WS2812_GPIO, WS2812_LED_NUM);
@@ -81,8 +80,8 @@ static esp_err_t _ws2812_rmt_init(void)
         },
         .flags.msb_first = 1,
     };
-    ESP_RETURN_ON_ERROR(rmt_new_bytes_encoder(&enc_cfg, &s_rmt_bytes_encoder), TAG, "创建字节编码器失败");
-    ESP_RETURN_ON_ERROR(rmt_enable(s_rmt_tx_ch), TAG, "RMT Enable Fail");
+    ESP_RETURN_ON_ERROR(rmt_new_bytes_encoder(&enc_cfg, &s_rmt_bytes_encoder), ERR_TAG, "RMT Byte Encoder Create Fail");
+    ESP_RETURN_ON_ERROR(rmt_enable(s_rmt_tx_ch), ERR_TAG, "RMT Enable Fail");
 
     return ESP_OK;
 }

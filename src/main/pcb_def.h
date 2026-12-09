@@ -12,6 +12,7 @@
 // -----------------------------------------------------------
 #define TAG               "[UART]"
 #define ERR_TAG           "[ERR]"
+#define HP_CPU_TAG        "HP_CPU"
 
 /* UART0 */
 #define UART_PORT               UART_NUM_0

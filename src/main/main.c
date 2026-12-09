@@ -12,6 +12,7 @@
 #include <stdint.h>
 #include <stdio.h>
 #include <string.h>
+#include <inttypes.h>
 
 // Espressif ESP-IDF SDK
 #include "freertos/FreeRTOS.h"
@@ -24,16 +25,27 @@
 #include "esp_log.h"
 #include "esp_rom_sys.h"
 #include "esp_timer.h"
+#include "esp_sleep.h"
+#include "ulp_lp_core.h"
+#include "ulp_main.h"
 
 // My Src
 #include "pcb_def.h"
 #include "ws2812.h"
 // -----------------------------------------------------------
+// [LP関連]
+#define DEEP_SLEEP_AND_LP_CORE_CPU_START_CNT    (10)
+#define LP_CORE_CPU_INTERVAL_US                 (1000000U)
+extern const uint8_t g_ulp_main_bin_start[] asm("_binary_ulp_main_bin_start");
+extern const uint8_t g_ulp_main_bin_end[]   asm("_binary_ulp_main_bin_end");
+static void _lp_core_init(void);
+
+// [UART関連]
 #define UART_BUF_SIZE     256
 #define MAIN_INTERVAL_MS  500
 static esp_err_t _uart_init(void);
 
-static const char *s_p_tag = "HP_CPU";
+// [FreeRTOS関連]
 static TaskHandle_t s_core0_task_hdl = NULL;
 static TaskHandle_t s_core1_task_hdl = NULL;
 static void _core1_task(void *p_arg);
@@ -41,6 +53,25 @@ static void _core0_task(void *p_arg);
 static void _freertos_init(void);
 // -----------------------------------------------------------
 // [Static関数]
+
+static void _lp_core_init(void)
+{
+    esp_err_t err = ESP_OK;
+    size_t bin_size = 0;
+
+    // 1秒周期でLPコアを起動
+    ulp_lp_core_cfg_t cfg = {
+        .wakeup_source = ULP_LP_CORE_WAKEUP_SOURCE_LP_TIMER,
+        .lp_timer_sleep_duration_us = LP_CORE_CPU_INTERVAL_US,
+    };
+
+    bin_size = (size_t)(g_ulp_main_bin_end - g_ulp_main_bin_start);
+    err = ulp_lp_core_load_binary(g_ulp_main_bin_start, bin_size);
+    ESP_ERROR_CHECK(err);
+
+    err = ulp_lp_core_run(&cfg);
+    ESP_ERROR_CHECK(err);
+}
 
 static esp_err_t _uart_init(void)
 {
@@ -87,9 +118,9 @@ static void _core0_task(void *p_arg)
     while (1)
     {
         core_id = xPortGetCoreID();
-        ESP_LOGI(s_p_tag, "Core %d task: cnt=%" PRIu32, (int)core_id, cnt);
+        ESP_LOGI(HP_CPU_TAG, "Core %d task: cnt=%" PRIu32, (int)core_id, cnt);
         cnt++;
-        vTaskDelay(pdMS_TO_TICKS(500));
+        vTaskDelay(pdMS_TO_TICKS(100));
     }
 }
 
@@ -101,18 +132,33 @@ static void _core1_task(void *p_arg)
 {
     uint32_t cnt = 0;
     BaseType_t core_id = 0;
+    static uint8_t s_cnt = 0;
 
     (void)p_arg;
 
     while (1)
     {
         core_id = xPortGetCoreID();
-        ESP_LOGI(s_p_tag, "Core %d task: cnt=%" PRIu32, (int)core_id, cnt);
+        ESP_LOGI(HP_CPU_TAG, "Core %d task: cnt=%" PRIu32, (int)core_id, cnt);
         cnt++;
 
         ws2812_main();
 
-        vTaskDelay(pdMS_TO_TICKS(1000));
+        if(s_cnt >= DEEP_SLEEP_AND_LP_CORE_CPU_START_CNT) {
+            // LPコアからの起床を有効化してDeep Sleepへ移行
+            printf(LOG_ANSI_COLOR(LOG_ANSI_COLOR_YELLOW)
+                    "ESP32-S31 HP Core CPU DeepSleep! I Will Wake Up by LP Core CPU! Good Bye!\r\n"
+                    LOG_ANSI_COLOR(LOG_ANSI_COLOR_RESET));
+
+            ESP_ERROR_CHECK(esp_sleep_enable_ulp_wakeup());
+
+            // DeepSleep
+            esp_deep_sleep_start();
+        } else {
+            s_cnt++;
+        }
+
+        vTaskDelay(pdMS_TO_TICKS(300));
     }
 }
 
@@ -127,24 +173,24 @@ static void _freertos_init(void)
         "core0_task",       /* タスク名 */
         4096,               /* スタックサイズ（バイト単位） */
         NULL,               /* タスク引数 */
-        5,                  /* 優先度（数値が大きいほど高優先度） */
+        3,                  /* 優先度（数値が大きいほど高優先度） */
         &s_core0_task_hdl,  /* タスクハンドル */
         0                   /* 実行コアID: 0 */
     );
 
     // CPU Core1 FreeRTOS Task
     ret1 = xTaskCreatePinnedToCore(
-        _core1_task,
-        "core1_task",
-        4096,
-        NULL,
-        5,
-        &s_core1_task_hdl,
+        _core1_task,        /* タスク関数 */
+        "core1_task",       /* タスク名 */
+        4096,               /* スタックサイズ（バイト単位） */
+        NULL,               /* タスク引数 */
+        1,                  /* 優先度（数値が大きいほど高優先度） */
+        &s_core1_task_hdl,  /* タスクハンドル */
         1                   /* 実行コアID: 1 */
     );
 
     if ((ret0 != pdPASS) || (ret1 != pdPASS)) {
-        ESP_LOGE(s_p_tag, "Task create failed: ret0=%d, ret1=%d", (int)ret0, (int)ret1);
+        ESP_LOGE(HP_CPU_TAG, "Task create failed: ret0=%d, ret1=%d", (int)ret0, (int)ret1);
     }
 }
 // -----------------------------------------------------------
@@ -152,8 +198,20 @@ static void _freertos_init(void)
 
 void app_main(void)
 {
+    esp_sleep_wakeup_cause_t cause = ESP_SLEEP_WAKEUP_UNDEFINED;
+
     ESP_ERROR_CHECK(_uart_init()); // UART Init
     printf("ESP32-S31 Develop F/W\r\n");
+
+    // 起床要因をチェック
+    cause = esp_sleep_get_wakeup_causes();
+    if(cause & BIT(ESP_SLEEP_WAKEUP_ULP)) {
+        printf(LOG_ANSI_COLOR(LOG_ANSI_COLOR_GREEN)
+                "Wake Up by LP core!\r\n"
+                LOG_ANSI_COLOR(LOG_ANSI_COLOR_RESET));
+    } else {
+        _lp_core_init();
+    }
 
     ws2812_init();                 // WS2812 Init
 
