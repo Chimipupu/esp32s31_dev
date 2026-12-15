@@ -18,20 +18,24 @@
     - HP Core 0
         - クロック: 320MHz
         - FreeRTOS
-            - `core0_task`
-                - 周期: TBD
-                - 処理: TBD
-    - HP Core 1
-        - クロック: 320MHz
-        - FreeRTOS
-            - `core1_task`
+            - タスク: `core0_task`
                 - 周期: TBD
                 - 処理
                     - WS2812のRGB LEDの制御
+    - HP Core 1
+        - クロック: 320MHz
+        - FreeRTOS
+            - タスク: `core1_task`
+                - 周期: TBD
+                - 処理
+                    - 単精度FPUと浮動小数の計算能力の評価用にマンデルブロ集合をASCIIで描画
                     - 一定周期(TBD)後にDeepSleep(LP Coreで起床)
     - LP Core
         - クロック: 40MHz
         - 周期: 1秒周期動作
         - OS: 無し
-        - `main()`
+        - メインループ `main()`
             - 一定周期(TBD)でHP Coreを起床
+- UART
+  - 115200 bps 8N1
+  - `printf()`をUARTにポーティング済み
