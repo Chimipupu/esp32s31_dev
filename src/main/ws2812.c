@@ -21,15 +21,15 @@
 // -----------------------------------------------------------
 // RGB LED色構造体テーブル
 const rgb_led_color_t g_rgb_color_tbl[] = {
-    { 0,                  "RED"   },
-    { 30,                 "ORANGE"},
-    { 55,                 "YELLOW"},
-    { 120,                "GREEN" },
-    { 180,                "CYAN"  },
-    { 240,                "BLUE"  },
-    { 285,                "VIOLET"},
-    { WS2812_COLOR_WHITE, "WHITE" },
-    { WS2812_COLOR_OFF,   "OFF"   }
+    { 0,                  "RED"    },
+    { 30,                 "ORANGE" },
+    { 55,                 "YELLOW" },
+    { 120,                "GREEN"  },
+    { 180,                "CYAN"   },
+    { 240,                "BLUE"   },
+    { 285,                "VIOLET" },
+    { WS2812_COLOR_WHITE, "WHITE"  },
+    { WS2812_COLOR_OFF,   "OFF"    }
 };
 #define COLOR_CNT (sizeof(g_rgb_color_tbl) / sizeof(g_rgb_color_tbl[0]))
 
@@ -164,7 +164,7 @@ void ws2812_main(void)
 {
     ws2812_set_color(g_rgb_color_tbl[s_color_idx].val);
 
-    printf("[DEBUG] WS2812: Color = %s\r\n", g_rgb_color_tbl[s_color_idx].p_str);
+    // printf("[DEBUG] WS2812: Color = %s\r\n", g_rgb_color_tbl[s_color_idx].p_str);
 
     s_color_idx = (s_color_idx + 1) % COLOR_CNT;
 }

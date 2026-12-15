@@ -56,6 +56,13 @@ static TaskHandle_t s_core1_task_hdl = NULL;
 static void _core1_task(void *p_arg);
 static void _core0_task(void *p_arg);
 static void _freertos_init(void);
+
+// [その他]
+static const int32_t s_width = 80;
+static const int32_t s_height = 40;
+static const int32_t s_max_iter = 100;
+static void _render_mandelbrot(void);
+static bool _is_mandelbrot(float c_re, float c_im, int32_t max_iter);
 // -----------------------------------------------------------
 // [Static関数]
 #if defined(DEEPSLEEP_ENABLE)
@@ -110,23 +117,98 @@ static esp_err_t _uart_init(void)
     return ESP_OK;
 }
 
+static bool _is_mandelbrot(float c_re, float c_im, int32_t max_iter)
+{
+    float z_re;
+    float z_im;
+    float z_re_sq;
+    float z_im_sq;
+    int32_t iter;
+    bool is_escaped;
+    bool is_inside;
+
+    z_re = 0.0;
+    z_im = 0.0;
+    iter = 0;
+    is_escaped = false;
+
+    while ((iter < max_iter) && (!is_escaped)) {
+        z_re_sq = z_re * z_re;
+        z_im_sq = z_im * z_im;
+
+        if ((z_re_sq + z_im_sq) > 4.0) {
+            is_escaped = true;
+        } else {
+            z_im = (2.0 * z_re * z_im) + c_im;
+            z_re = z_re_sq - z_im_sq + c_re;
+            iter++;
+        }
+    }
+
+    is_inside = !is_escaped;
+    return is_inside;
+}
+
+static void _render_mandelbrot(void)
+{
+    int32_t x;
+    int32_t y;
+    float re_min;
+    float re_max;
+    float im_min;
+    float im_max;
+    float c_re;
+    float c_im;
+    bool is_inside;
+    char ch;
+
+    re_min = -2.0;
+    re_max = 1.0;
+    im_min = -1.2;
+    im_max = 1.2;
+
+    for (y = 0; y < s_height; y++)
+    {
+        c_im = im_min + (((float)y / (float)(s_height - 1)) * (im_max - im_min));
+
+        for (x = 0; x < s_width; x++)
+        {
+            c_re = re_min + (((float)x / (float)(s_width - 1)) * (re_max - re_min));
+            is_inside = _is_mandelbrot(c_re, c_im, s_max_iter);
+
+            if (is_inside) {
+                ch = '#';
+            } else {
+                ch = ' ';
+            }
+
+            printf("%c", ch);
+        }
+
+        printf("\n");
+    }
+}
+
 /**
  * @brief CPU Core0 FreeRTOS Task
  * @param p_arg (Not Use)
  */
 static void _core0_task(void *p_arg)
 {
-    uint32_t cnt = 0;
-    BaseType_t core_id = 0;
+    // uint32_t cnt = 0;
+    // BaseType_t core_id = 0;
 
     (void)p_arg;
 
     while (1)
     {
-        core_id = xPortGetCoreID();
-        ESP_LOGI(HP_CPU_TAG, "Core %d task: cnt=%" PRIu32, (int)core_id, cnt);
-        cnt++;
-        vTaskDelay(pdMS_TO_TICKS(100));
+        // core_id = xPortGetCoreID();
+        // ESP_LOGI(HP_CPU_TAG, "Core %d task: cnt=%" PRIu32, (int)core_id, cnt);
+        // cnt++;
+
+        ws2812_main();
+
+        vTaskDelay(pdMS_TO_TICKS(500));
     }
 }
 
@@ -137,17 +219,17 @@ static void _core0_task(void *p_arg)
 static void _core1_task(void *p_arg)
 {
     uint32_t cnt = 0;
-    BaseType_t core_id = 0;
+    // BaseType_t core_id = 0;
 
     (void)p_arg;
 
     while (1)
     {
-        core_id = xPortGetCoreID();
-        ESP_LOGI(HP_CPU_TAG, "Core %d task: cnt=%" PRIu32, (int)core_id, cnt);
+        // core_id = xPortGetCoreID();
+        // ESP_LOGI(HP_CPU_TAG, "Core %d task: cnt=%" PRIu32, (int)core_id, cnt);
         cnt++;
 
-        ws2812_main();
+        _render_mandelbrot();
 
 #if defined(DEEPSLEEP_ENABLE)
         static uint8_t s_cnt = 0;
@@ -169,7 +251,7 @@ static void _core1_task(void *p_arg)
         }
 #endif
 
-        vTaskDelay(pdMS_TO_TICKS(300));
+        vTaskDelay(pdMS_TO_TICKS(1000));
     }
 }
 
