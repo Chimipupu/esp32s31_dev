@@ -33,12 +33,17 @@
 #include "pcb_def.h"
 #include "ws2812.h"
 // -----------------------------------------------------------
+// [コンパイルスイッチ]
+// #define DEEPSLEEP_ENABLE
+// -----------------------------------------------------------
+#if defined(DEEPSLEEP_ENABLE)
 // [LP関連]
-#define DEEP_SLEEP_AND_LP_CORE_CPU_START_CNT    (8)
+#define DEEP_SLEEP_AND_LP_CORE_CPU_START_CNT    (30)
 #define LP_CORE_CPU_INTERVAL_US                 (1000000U)
 extern const uint8_t g_ulp_main_bin_start[] asm("_binary_ulp_main_bin_start");
 extern const uint8_t g_ulp_main_bin_end[]   asm("_binary_ulp_main_bin_end");
 static void _lp_core_init(void);
+#endif
 
 // [UART関連]
 #define UART_BUF_SIZE     256
@@ -53,7 +58,7 @@ static void _core0_task(void *p_arg);
 static void _freertos_init(void);
 // -----------------------------------------------------------
 // [Static関数]
-
+#if defined(DEEPSLEEP_ENABLE)
 static void _lp_core_init(void)
 {
     esp_err_t err = ESP_OK;
@@ -72,6 +77,7 @@ static void _lp_core_init(void)
     err = ulp_lp_core_run(&cfg);
     ESP_ERROR_CHECK(err);
 }
+#endif
 
 static esp_err_t _uart_init(void)
 {
@@ -132,7 +138,6 @@ static void _core1_task(void *p_arg)
 {
     uint32_t cnt = 0;
     BaseType_t core_id = 0;
-    static uint8_t s_cnt = 0;
 
     (void)p_arg;
 
@@ -143,6 +148,9 @@ static void _core1_task(void *p_arg)
         cnt++;
 
         ws2812_main();
+
+#if defined(DEEPSLEEP_ENABLE)
+        static uint8_t s_cnt = 0;
 
         if(s_cnt >= DEEP_SLEEP_AND_LP_CORE_CPU_START_CNT) {
             // LPコアからの起床を有効化してDeep Sleepへ移行
@@ -159,6 +167,7 @@ static void _core1_task(void *p_arg)
         } else {
             s_cnt++;
         }
+#endif
 
         vTaskDelay(pdMS_TO_TICKS(300));
     }
@@ -200,12 +209,13 @@ static void _freertos_init(void)
 
 void app_main(void)
 {
-    esp_sleep_wakeup_cause_t cause = ESP_SLEEP_WAKEUP_UNDEFINED;
-
     ESP_ERROR_CHECK(_uart_init()); // UART Init
     printf("ESP32-S31 Develop F/W\r\n");
 
     // 起床要因をチェック
+#if defined(DEEPSLEEP_ENABLE)
+    esp_sleep_wakeup_cause_t cause = ESP_SLEEP_WAKEUP_UNDEFINED;
+
     cause = esp_sleep_get_wakeup_causes();
     if(cause & BIT(ESP_SLEEP_WAKEUP_ULP)) {
         printf(LOG_ANSI_COLOR(LOG_ANSI_COLOR_GREEN)
@@ -214,6 +224,7 @@ void app_main(void)
     } else {
         _lp_core_init();
     }
+#endif
 
     ws2812_init();                 // WS2812 Init
     ws2812_set_color(WS2812_COLOR_OFF);
